@@ -58,6 +58,22 @@
 			}
 		},
 
+		/**
+		 * Primera visita: la página (que puede venir de la caché) se pintó con la tienda por defecto
+		 * sin poner sus cookies; las pone el servidor en esta petición. Si la tienda que asigna no es
+		 * la de la página (el visitante trae su posición de otra visita), se recarga para mostrar la
+		 * suya. Viene marcado por la propia página: la caché guarda una copia por tienda, así que sólo
+		 * la ve quien todavía no tiene tienda; si aun así ya la tuviera, el servidor no cambia nada.
+		 */
+		initStore: function () {
+			return TS.post('ts_init_store').done(function (res) {
+				if (res && res.success && res.data.id && String(res.data.id) !== String(ts_params.selected_location_id) && !TS.busy) {
+					TS._reloading = true;
+					window.location.reload();
+				}
+			});
+		},
+
 		/** Recarga tras una detección automática, salvo que el cliente esté eligiendo. */
 		autoReload: function () {
 			if (!TS.busy) {
@@ -637,7 +653,14 @@
 		TS.bindSelector();
 		TS.singleLocationView();
 		TS.locationAddress();
-		if (!ts_params.is_checkout) {
+		if (ts_params.needs_init) {
+			// La detección (GPS o tienda por defecto) va después, como cuando la tienda venía en la página.
+			TS.initStore().always(function () {
+				if (!TS._reloading && !ts_params.is_checkout) {
+					TS.autoDetect();
+				}
+			});
+		} else if (!ts_params.is_checkout) {
 			TS.autoDetect();
 		}
 	});

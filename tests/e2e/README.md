@@ -321,6 +321,21 @@ que un toque antes de que cargue el JavaScript abre el selector y, con LiteSpeed
 node cache-pagina.js
 ```
 
+## Primera visita en caché
+
+`primera-visita.js` (con "Todas las tiendas", "GPS y, si falla, la tienda por defecto" y tienda por
+defecto): sin cookies, la portada y la ficha no envían ninguna cookie de tienda, marcan `needs_init` y
+son la misma página que antes (se compara con el filtro `ts_defer_default_cookies` apagado); con
+posición guardada, solo `ts_tienda`, en el carrito o en el modo por estado todo sigue como antes. En el
+navegador, con la página servida desde una caché simulada, las 5 cookies llegan en la respuesta de
+`ts_init_store` (HttpOnly las de Multi Locations), el GPS concedido elige la más cercana y sin respuesta
+queda la tienda por defecto; "Añadir al carrito" pulsado nada más cargar queda en la tienda correcta; y
+guardar los ajustes o editar una tienda dispara `ts_cache_purge_all`.
+
+```bash
+node primera-visita.js
+```
+
 ## Producto sin stock en las tiendas del cliente
 
 `disponibilidad.js`: un cliente de Zulia abre Producto D (sólo hay en Valencia) y debe verlo como no

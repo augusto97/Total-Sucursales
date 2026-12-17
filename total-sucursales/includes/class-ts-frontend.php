@@ -22,6 +22,8 @@ class TS_Frontend {
 		add_action( 'wp_ajax_nopriv_ts_set_position', array( __CLASS__, 'ajax_set_position' ) );
 		add_action( 'wp_ajax_ts_use_default', array( __CLASS__, 'ajax_use_default' ) );
 		add_action( 'wp_ajax_ts_mli_nonce', array( __CLASS__, 'ajax_mli_nonce' ) );
+		add_action( 'wp_ajax_ts_init_store', array( __CLASS__, 'ajax_init_store' ) );
+		add_action( 'wp_ajax_nopriv_ts_init_store', array( __CLASS__, 'ajax_init_store' ) );
 		add_action( 'wp_ajax_nopriv_ts_mli_nonce', array( __CLASS__, 'ajax_mli_nonce' ) );
 		add_action( 'wp_ajax_nopriv_ts_use_default', array( __CLASS__, 'ajax_use_default' ) );
 	}
@@ -50,6 +52,9 @@ class TS_Frontend {
 			'has_ip'          => (bool) TS_IP_Location::get_coords() || TS_IP_Location::tried_without_result(),
 			'states'          => $states,
 			'selected_location_id' => TS_Customer::selected_mli_location_id(),
+			// La página se pintó sin enviar las cookies de tienda (primera visita, se puede guardar en
+			// caché): el JavaScript pide ts_init_store para que el servidor las ponga.
+			'needs_init'      => TS_Customer::deferred_init(),
 			'single_location_view' => TS_Settings::is_yes( 'single_location_view' ) && is_product(),
 			'location_address'     => ( is_product() && TS_Settings::is_yes( 'show_location_address' ) ) ? TS_Locations::address_lines() : new stdClass(),
 			'is_checkout'     => is_checkout(),
@@ -169,6 +174,21 @@ class TS_Frontend {
 		wp_send_json_success( array(
 			'reload'   => (int) $before !== (int) TS_Customer::selected_mli_location_id() || 'state' === $mode,
 			'location' => TS_Locations::name( $default ),
+		) );
+	}
+
+	/**
+	 * Cookies de tienda de la primera visita (ver TS_Customer::can_defer_default_cookies()). La tienda
+	 * ya la asignó TS_Customer::ensure_store_for_ajax() al empezar esta petición, con Set-Cookie normal
+	 * y las mismas propiedades de siempre; aquí sólo se responde cuál quedó. No marca la detección
+	 * (el GPS o la tienda por defecto corren después, como siempre) ni pide recargar.
+	 */
+	public static function ajax_init_store() {
+		self::verify_request();
+		$id = TS_Customer::selected_mli_location_id();
+		wp_send_json_success( array(
+			'id'   => $id,
+			'name' => $id ? TS_Locations::name( $id ) : '',
 		) );
 	}
 
