@@ -45,6 +45,9 @@ class TS_Customer {
 	/** @var bool La página actual se pintó con la tienda por defecto sin enviar sus cookies. */
 	private static $deferred = false;
 
+	/** @var bool Esta petición AJAX le asignó tienda a un visitante que no tenía. */
+	private static $assigned_by_ajax = false;
+
 	/**
 	 * Cookies que, si existen (aunque valgan "-1" o estén vacías), significan que el visitante ya no es
 	 * "limpio": su página puede depender de ellas.
@@ -124,6 +127,14 @@ class TS_Customer {
 			return;
 		}
 		self::resync_mli_selection( 'auto' );
+		self::$assigned_by_ajax = (bool) self::selected_mli_location_id();
+	}
+
+	/**
+	 * ¿Esta petición AJAX le asignó la tienda? (Si ya la tenía, no.)
+	 */
+	public static function assigned_by_ajax() {
+		return self::$assigned_by_ajax;
 	}
 
 	/**

@@ -63,11 +63,12 @@
 		 * sin poner sus cookies; las pone el servidor en esta petición. Si la tienda que asigna no es
 		 * la de la página (el visitante trae su posición de otra visita), se recarga para mostrar la
 		 * suya. Viene marcado por la propia página: la caché guarda una copia por tienda, así que sólo
-		 * la ve quien todavía no tiene tienda; si aun así ya la tuviera, el servidor no cambia nada.
+		 * la ve quien todavía no tiene tienda; si aun así ya la tuviera (una caché que no separa por
+		 * tienda), el servidor no cambia nada y no se recarga, que volvería la misma copia.
 		 */
 		initStore: function () {
 			return TS.post('ts_init_store').done(function (res) {
-				if (res && res.success && res.data.id && String(res.data.id) !== String(ts_params.selected_location_id) && !TS.busy) {
+				if (res && res.success && res.data.assigned && res.data.id && String(res.data.id) !== String(ts_params.selected_location_id) && !TS.busy) {
 					TS._reloading = true;
 					window.location.reload();
 				}

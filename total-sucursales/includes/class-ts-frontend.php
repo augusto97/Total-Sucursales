@@ -187,8 +187,11 @@ class TS_Frontend {
 		self::verify_request();
 		$id = TS_Customer::selected_mli_location_id();
 		wp_send_json_success( array(
-			'id'   => $id,
-			'name' => $id ? TS_Locations::name( $id ) : '',
+			'id'       => $id,
+			'name'     => $id ? TS_Locations::name( $id ) : '',
+			// Se la asignó esta petición. Si ya la tenía, la página le llegó de una caché que no separa
+			// por tienda: no se recarga (volvería la misma copia); la cabecera la corrige fixHeader.
+			'assigned' => TS_Customer::assigned_by_ajax(),
 		) );
 	}
 
