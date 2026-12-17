@@ -49,17 +49,34 @@ function ts_set_cookie( $name, $value, $expire_seconds = null, $js_readable = fa
 	if ( null === $expire_seconds ) {
 		$expire_seconds = (int) apply_filters( 'ts_cookie_lifetime', DAY_IN_SECONDS * 30 );
 	}
-	if ( ! headers_sent() ) {
+	if ( ! headers_sent() && ! ts_defer_cookie_headers() ) {
 		setcookie( $name, (string) $value, time() + $expire_seconds, '/', '', is_ssl(), ! $js_readable );
 	}
 	$_COOKIE[ $name ] = (string) $value;
 }
 
 /**
+ * Modo "sin cabeceras": ts_set_cookie() y ts_delete_cookie() sólo actualizan $_COOKIE (la página se
+ * pinta igual) y no envían Set-Cookie. Lo usa la primera visita "limpia" (ver
+ * TS_Customer::maybe_default_location()) para que la caché pueda guardar esa página; las cookies las
+ * pone después el servidor en una petición AJAX.
+ *
+ * @param bool|null $on true/false para activarlo o desactivarlo; null sólo consulta.
+ * @return bool ¿Activo?
+ */
+function ts_defer_cookie_headers( $on = null ) {
+	static $defer = false;
+	if ( null !== $on ) {
+		$defer = (bool) $on;
+	}
+	return $defer;
+}
+
+/**
  * Borra una cookie.
  */
 function ts_delete_cookie( $name ) {
-	if ( ! headers_sent() ) {
+	if ( ! headers_sent() && ! ts_defer_cookie_headers() ) {
 		setcookie( $name, '', time() - YEAR_IN_SECONDS, '/', '', is_ssl(), true );
 	}
 	unset( $_COOKIE[ $name ] );

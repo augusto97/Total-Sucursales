@@ -4,7 +4,7 @@ Tags: woocommerce, sucursales, venezuela, pickup, multi locations, advanced ship
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 
 Filtra las sucursales de Multi Locations por el estado del cliente y decide retiro en tienda por el municipio del cliente o por radio, con su propio método de envío (no necesita Advanced Shipping) o mediante condiciones para Advanced Shipping.
@@ -38,6 +38,12 @@ distancias por sucursal y un select de municipio por estado (la ciudad libre de 
 * `[ts_tienda]` – botón "Tu tienda: …" con ventana para elegir la tienda.
 
 == Changelog ==
+
+= 0.12.0 =
+* Rendimiento: con "Todas las tiendas" y tienda por defecto, la primera página de un visitante nuevo (y la de los buscadores y del recalentado de la caché) se puede guardar en caché. Se pinta igual que antes, con la tienda por defecto, pero sin enviar las cookies de tienda; el servidor las pone enseguida, con las mismas propiedades (HttpOnly las de Multi Locations), en una petición AJAX (ts_init_store). Antes, LiteSpeed no guardaba esa página porque llevaba su propia cookie de variación. Se apaga con el filtro ts_defer_default_cookies.
+* Una petición AJAX de un visitante que todavía no tiene tienda (por ejemplo "Añadir al carrito" pulsado nada más cargar) recibe la tienda por defecto antes de que responda Multi Locations.
+* La caché de página se vacía al guardar los ajustes de Total Sucursales o de Multi Locations y al crear, editar o borrar una tienda (acción ts_cache_purge_all para otras cachés).
+* Pruebas: el entorno activa los plugins de uno en uno (uno de ellos cortaba la activación conjunta sin avisar).
 
 = 0.11.0 =
 * Corregido (con LiteSpeed Cache u otra caché de página): la caché servía a todos la página generada para un visitante nuevo. La detección automática (GPS y, si falla, la tienda por defecto) se repetía en cada página y volvía a poner la tienda del GPS o la de por defecto encima de la que eligió el cliente, recargando la página (y cerrando el selector) mientras elegía. Ahora la detección se hace una sola vez por visitante, nunca cambia una tienda que el cliente eligió a mano y no recarga ni cambia nada mientras el cliente está eligiendo.

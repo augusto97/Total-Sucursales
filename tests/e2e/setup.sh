@@ -47,7 +47,13 @@ wp(){ php "$W/wp-cli.phar" --allow-root --path="$WP" "$@"; }
 wp core is-installed 2>/dev/null || wp core install --url=http://127.0.0.1:8080 --title="Total Sucursales Test" --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email
 wp theme activate twentytwentyone
 wp plugin activate woocommerce
-wp plugin activate states-and-municipalities-of-venezuela-for-woocommerce woocommerce-advanced-shipping WooCommerce-Multi-Locations-Inventory-Management total-sucursales
+# De uno en uno y comprobando: el hook de activación de alguno corta la ejecución la primera vez sin
+# guardar los plugins activos (ni avisar), y el seed quedaba sin la taxonomía de tiendas.
+for p in states-and-municipalities-of-venezuela-for-woocommerce woocommerce-advanced-shipping WooCommerce-Multi-Locations-Inventory-Management total-sucursales; do
+	wp plugin is-active "$p" 2>/dev/null || wp plugin activate "$p" || true
+	wp plugin is-active "$p" 2>/dev/null || wp plugin activate "$p"
+	wp plugin is-active "$p" || { echo "No se pudo activar $p"; exit 1; }
+done
 wp eval-file "$REPO/tests/e2e/seed.php"
 # MLI crea "Online Store" (sin estado, coordenadas ni stock); las pruebas cuentan con las 4 tiendas del seed.
 wp eval '$t = get_term_by( "name", "Online Store", "locations" ); if ( $t ) { wp_delete_term( $t->term_id, "locations" ); delete_option( "wcmlim_default_location_id" ); delete_transient( "ts_locations_index" ); }'

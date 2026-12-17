@@ -36,6 +36,105 @@ class TS_Customer {
 			add_action( $hook, array( __CLASS__, 'on_mli_location_change' ), 0 );
 		}
 		add_action( 'init', array( __CLASS__, 'mark_detected_if_chosen' ), 20 );
+		// Visitante sin tienda que llega por AJAX (la primera página se pintó sin enviar cookies): la
+		// tienda se le asigna antes de que respondan Multi Locations o el plugin. admin_init corre antes
+		// de las acciones wp_ajax_*, con la taxonomía de tiendas ya registrada.
+		add_action( 'admin_init', array( __CLASS__, 'ensure_store_for_ajax' ), 1 );
+	}
+
+	/** @var bool La página actual se pintó con la tienda por defecto sin enviar sus cookies. */
+	private static $deferred = false;
+
+	/** @var bool Esta petición AJAX le asignó tienda a un visitante que no tenía. */
+	private static $assigned_by_ajax = false;
+
+	/**
+	 * Cookies que, si existen (aunque valgan "-1" o estén vacías), significan que el visitante ya no es
+	 * "limpio": su página puede depender de ellas.
+	 */
+	const CLEAN_VISIT_COOKIES = array(
+		'wcmlim_selected_location', 'wcmlim_selected_location_termid', 'wcmlim_nearby_location',
+		'wcmlim_user_lat', 'wcmlim_user_lng',
+		'ts_tienda', 'ts_tienda_src', 'ts_det', 'ts_estado', 'ts_estado_src', 'ts_geo',
+		'woocommerce_items_in_cart',
+	);
+
+	/** Prefijos de cookie con el mismo efecto. */
+	const CLEAN_VISIT_PREFIXES = array( 'ts_ip', 'wp_woocommerce_session_' );
+
+	/**
+	 * ¿Primera visita "limpia" cuya página puede guardar la caché? Entonces se pinta con la tienda por
+	 * defecto, igual que siempre, pero sin enviar las cookies de tienda: LiteSpeed no guarda una
+	 * respuesta que pone su propia cookie de variación, así que la primera página de cada visitante
+	 * nuevo (y la de los buscadores y el recalentado de la caché) nunca salía de la caché. Las cookies
+	 * las pone el servidor enseguida, con las mismas propiedades, en ts_init_store (o en la primera
+	 * petición AJAX de la página).
+	 *
+	 * Sólo con "Todas las tiendas", GET/HEAD, sin sesión iniciada, fuera del carrito, el pago y la
+	 * cuenta, sin ninguna cookie de tienda, ubicación, carrito o sesión de WooCommerce y sin
+	 * coordenadas: así la página es la misma para todos los visitantes nuevos.
+	 */
+	public static function can_defer_default_cookies() {
+		/**
+		 * Apaga la primera visita sin cookies (y vuelve al comportamiento de 0.11.0).
+		 *
+		 * @param bool $on Activa.
+		 */
+		if ( ! apply_filters( 'ts_defer_default_cookies', true ) || 'all' !== TS_Settings::visibility_mode() ) {
+			return false;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+		if ( ! in_array( $method, array( 'GET', 'HEAD' ), true ) || is_user_logged_in() ) {
+			return false;
+		}
+		if ( ( function_exists( 'is_cart' ) && is_cart() ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_account_page' ) && is_account_page() ) ) {
+			return false;
+		}
+		foreach ( self::CLEAN_VISIT_COOKIES as $name ) {
+			if ( isset( $_COOKIE[ $name ] ) ) {
+				return false;
+			}
+		}
+		foreach ( array_keys( $_COOKIE ) as $name ) {
+			foreach ( self::CLEAN_VISIT_PREFIXES as $prefix ) {
+				if ( 0 === strpos( (string) $name, $prefix ) ) {
+					return false;
+				}
+			}
+		}
+		return null === self::get_coords();
+	}
+
+	/**
+	 * ¿Esta página se pintó sin enviar las cookies de tienda? (El JavaScript pide entonces ts_init_store.)
+	 */
+	public static function deferred_init() {
+		return self::$deferred;
+	}
+
+	/**
+	 * Petición AJAX de un visitante sin tienda (en "Todas las tiendas", con tienda por defecto): se le
+	 * asigna como lo haría la página (resync_mli_selection), con Set-Cookie normal. Así "Añadir al
+	 * carrito" o el cambio de tienda de Multi Locations pulsados antes de que termine ts_init_store ya
+	 * llevan tienda, y las peticiones que hace Multi Locations al cargar la página ven la misma tienda
+	 * que vería con las cookies puestas.
+	 */
+	public static function ensure_store_for_ajax() {
+		if ( ! wp_doing_ajax() || is_user_logged_in() || 'all' !== TS_Settings::visibility_mode() ) {
+			return;
+		}
+		if ( self::selected_mli_location_id() || ! TS_Settings::default_location_id() ) {
+			return;
+		}
+		self::resync_mli_selection( 'auto' );
+		self::$assigned_by_ajax = (bool) self::selected_mli_location_id();
+	}
+
+	/**
+	 * ¿Esta petición AJAX le asignó la tienda? (Si ya la tenía, no.)
+	 */
+	public static function assigned_by_ajax() {
+		return self::$assigned_by_ajax;
 	}
 
 	/**
@@ -348,7 +447,15 @@ class TS_Customer {
 		if ( ! TS_Settings::default_location_id() ) {
 			return;
 		}
+		$defer = self::can_defer_default_cookies();
+		if ( $defer ) {
+			ts_defer_cookie_headers( true );
+		}
 		self::resync_mli_selection( 'auto' );
+		if ( $defer ) {
+			ts_defer_cookie_headers( false );
+			self::$deferred = true;
+		}
 	}
 
 	/**
